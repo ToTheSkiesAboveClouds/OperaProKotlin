@@ -42,7 +42,7 @@ enum class Destination(val route: String, val label: String, val icon: ImageVect
     RESERVATIONS("reservations", "Брони", HotelIcons.Calendar),
     ROOMS("rooms", "Номера", HotelIcons.Hotel),
     REQUESTS("requests", "Запросы", HotelIcons.Bell),
-    CONTACTS("contacts", "Контакты", HotelIcons.Phone)
+    PROFILE("profile", "Профиль", HotelIcons.Person)
 }
 
 // Остальные экраны (открываются поверх разделов, нижней панели на них нет)
@@ -58,6 +58,9 @@ object Routes {
     const val EDIT_RESERVATION = "edit_reservation/{id}"
     const val EDIT_REQUEST = "edit_request/{id}"
     const val SHIFT = "shift"
+    const val STAFF_INFO = "staff_info"
+    const val RATES = "rates"
+    const val CONTACTS = "contacts"
     const val SHIFT_DETAILS = "shift/{id}"
 
     fun reservation(id: Int) = "reservation/$id"
@@ -73,7 +76,10 @@ private fun titleFor(route: String?, args: Bundle?): String = when (route) {
     Destination.RESERVATIONS.route -> "Брони"
     Destination.ROOMS.route -> "Номера"
     Destination.REQUESTS.route -> "Запросы"
-    Destination.CONTACTS.route -> "Контакты отделов"
+    Destination.PROFILE.route -> "Профиль"
+    Routes.STAFF_INFO -> "Справочник сотрудника"
+    Routes.CONTACTS -> "Телефоны отделов"
+    Routes.RATES -> "Курсы валют"
     Routes.RESERVATION -> "Бронь №${args?.getInt(Routes.ARG_ID) ?: 0}"
     Routes.BILLING -> "Биллинг · бронь №${args?.getInt(Routes.ARG_ID) ?: 0}"
     Routes.NEW_RESERVATION -> "Новая бронь"
@@ -98,6 +104,7 @@ fun HotelScreen() {
     val requestsViewModel: RequestsViewModel = viewModel()
     val contactsViewModel: ContactsViewModel = viewModel()
     val shiftViewModel: ShiftViewModel = viewModel()
+    val profileViewModel: ProfileViewModel = viewModel()
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val route = backStackEntry?.destination?.route
@@ -164,8 +171,7 @@ fun HotelScreen() {
                         reservationsViewModel.showInHouse()
                         openTab(Destination.RESERVATIONS)
                     },
-                    onOpenAvailability = { navController.navigate(Routes.AVAILABILITY) },
-                    onOpenShift = { navController.navigate(Routes.SHIFT) }
+                    onOpenAvailability = { navController.navigate(Routes.AVAILABILITY) }
                 )
             }
             composable(Routes.AVAILABILITY) {
@@ -285,7 +291,25 @@ fun HotelScreen() {
                     onDeleted = { navController.popBackStack() }
                 )
             }
-            composable(Destination.CONTACTS.route) {
+            composable(Destination.PROFILE.route) {
+                ProfileScreen(
+                    viewModel = profileViewModel,
+                    onOpenShift = { navController.navigate(Routes.SHIFT) },
+                    onOpenStaffInfo = { navController.navigate(Routes.STAFF_INFO) }
+                )
+            }
+            composable(Routes.STAFF_INFO) {
+                StaffInfoScreen(
+                    onOpenContacts = { navController.navigate(Routes.CONTACTS) },
+                    onOpenRates = { navController.navigate(Routes.RATES) }
+                )
+            }
+            composable(Routes.RATES) {
+                // ViewModel создаётся здесь, при открытии экрана: запрос в сеть уходит только когда он нужен
+                val ratesViewModel: RatesViewModel = viewModel()
+                RatesScreen(viewModel = ratesViewModel)
+            }
+            composable(Routes.CONTACTS) {
                 ContactsScreen(viewModel = contactsViewModel)
             }
         }

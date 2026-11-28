@@ -84,7 +84,7 @@ private fun BillingContent(
 
         if (!shiftOpen && active) {
             Text(
-                text = "Кассовая смена не открыта: оплаты и возвраты не принимаются. Откройте смену на главной.",
+                text = "Кассовая смена не открыта: оплаты и возвраты не принимаются. Откройте смену: Профиль → Кассовая смена.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error
             )

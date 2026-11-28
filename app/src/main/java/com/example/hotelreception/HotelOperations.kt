@@ -26,7 +26,7 @@ private fun HotelData.requireRoom(number: Int): Room =
 
 // Платежи принимаются только при открытой смене: так каждая операция попадает в кассовый отчёт
 private fun HotelData.requireOpenShift(): Shift =
-    openShift() ?: reject("Смена не открыта. Откройте смену на главной, чтобы принимать оплаты")
+    openShift() ?: reject("Смена не открыта. Откройте смену (Профиль → Кассовая смена), чтобы принимать оплаты")
 
 private fun HotelData.updateReservation(id: Int, change: (Reservation) -> Reservation): HotelData =
     copy(reservations = reservations.map { if (it.id == id) change(it) else it })
