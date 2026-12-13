@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 // Всё, что нужно экрану "Профиль": кто работает и в каком состоянии кассовая смена.
-// Пока в приложении нет входа в аккаунт, имя берётся из константы CURRENT_USER.
+// Имя вошедшего пользователя показывает ProfileScreen из профиля Firebase, здесь только смена.
 data class ProfileUiState(
     val userName: String,
     val shift: Shift?        // открытая смена (с живыми итогами) или null

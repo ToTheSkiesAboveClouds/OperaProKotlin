@@ -5,6 +5,9 @@
     <!-- Доступ в интернет для запросов Retrofit -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Уведомления о курсах валют (Android 13+: разрешение запрашивается в профиле) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".HotelApp"
         android:allowBackup="true"

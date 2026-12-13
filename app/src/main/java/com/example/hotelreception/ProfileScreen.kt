@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,15 +26,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 // =====================================================================
 // ЭКРАН "ПРОФИЛЬ": карточка сотрудника и разделы для работы.
 // Сюда вынесено всё, что не нужно на главной: кассовая смена и справочник сотрудника.
-// Позже здесь появятся вход в аккаунт и настройки пользователя.
+// Здесь же показан вошедший пользователь, его роль и кнопка выхода.
 // Экран только показывает состояние и сообщает о нажатиях (state hoisting).
 // =====================================================================
 
 @Composable
 fun ProfileScreen(
     viewModel: ProfileViewModel,
+    user: UserProfile,
+    onSignOut: () -> Unit,
     onOpenShift: () -> Unit,
     onOpenStaffInfo: () -> Unit,
+    onOpenUsers: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -45,7 +49,7 @@ fun ProfileScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        UserCard(name = state.userName, role = "Администратор ресепшена")
+        UserCard(name = user.name, role = user.role.title, email = user.email)
 
         ProfileItem(
             icon = HotelIcons.Payments,
@@ -64,12 +68,23 @@ fun ProfileScreen(
             subtitle = "Телефоны отделов и инструкции по работе",
             onClick = onOpenStaffInfo
         )
+        NotificationSettingsCard()
+        // Раздел виден только тем, у кого есть право управлять пользователями (IT-менеджер)
+        if (hasPermission(Permission.MANAGE_USERS)) {
+            ProfileItem(
+                icon = HotelIcons.Person,
+                title = "Пользователи",
+                subtitle = "Заявки на одобрение и роли сотрудников",
+                onClick = onOpenUsers
+            )
+        }
+        OutlinedButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) { Text("Выйти из аккаунта") }
     }
 }
 
 // Карточка пользователя: круг с первой буквой имени, имя и должность
 @Composable
-private fun UserCard(name: String, role: String) {
+private fun UserCard(name: String, role: String, email: String) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(16.dp),
@@ -94,6 +109,11 @@ private fun UserCard(name: String, role: String) {
                 Text(
                     role,
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    email,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

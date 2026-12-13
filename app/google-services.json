@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "666115499184",
+    "project_id": "qonaev-f8c00",
+    "storage_bucket": "qonaev-f8c00.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:666115499184:android:b363f5269ba6d2f92b4775",
+        "android_client_info": {
+          "package_name": "com.example.hotelreception"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCk8aj4N8-D1o91gQd_r_CsjYq7X_X8iu0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

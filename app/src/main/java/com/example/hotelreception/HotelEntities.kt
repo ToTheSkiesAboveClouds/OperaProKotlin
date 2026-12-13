@@ -112,6 +112,19 @@ data class ShiftEntity(
     val note: String
 )
 
+// Курс одной валюты, сохранённый из ответа сервера (кэш для офлайн-режима).
+// kztPerUnit: сколько тенге стоит unit единиц валюты. serverUpdatedUtc хранится как пришло от сервера,
+// в часовой пояс телефона время переводится только при показе.
+@Entity(tableName = "rates")
+data class RateEntity(
+    @PrimaryKey val code: String,
+    val name: String,
+    val unit: Int,
+    val kztPerUnit: Double,
+    val serverUpdatedUtc: String?,
+    val fetchedAtMillis: Long
+)
+
 // ---------- Конвертеры типов: как Room хранит даты и вложения ----------
 
 class Converters {

@@ -61,6 +61,7 @@ object Routes {
     const val STAFF_INFO = "staff_info"
     const val RATES = "rates"
     const val CONTACTS = "contacts"
+    const val USERS = "users"
     const val SHIFT_DETAILS = "shift/{id}"
 
     fun reservation(id: Int) = "reservation/$id"
@@ -79,6 +80,7 @@ private fun titleFor(route: String?, args: Bundle?): String = when (route) {
     Destination.PROFILE.route -> "Профиль"
     Routes.STAFF_INFO -> "Справочник сотрудника"
     Routes.CONTACTS -> "Телефоны отделов"
+    Routes.USERS -> "Пользователи"
     Routes.RATES -> "Курсы валют"
     Routes.RESERVATION -> "Бронь №${args?.getInt(Routes.ARG_ID) ?: 0}"
     Routes.BILLING -> "Биллинг · бронь №${args?.getInt(Routes.ARG_ID) ?: 0}"
@@ -93,7 +95,7 @@ private fun titleFor(route: String?, args: Bundle?): String = when (route) {
 }
 
 @Composable
-fun HotelScreen() {
+fun HotelScreen(user: UserProfile, onSignOut: () -> Unit) {
     val navController = rememberNavController()
     // Хост для коротких сообщений (Snackbar). remember: объект не нужно сохранять при повороте
     val snackbarHostState = remember { SnackbarHostState() }
@@ -294,9 +296,15 @@ fun HotelScreen() {
             composable(Destination.PROFILE.route) {
                 ProfileScreen(
                     viewModel = profileViewModel,
+                    user = user,
+                    onSignOut = onSignOut,
                     onOpenShift = { navController.navigate(Routes.SHIFT) },
-                    onOpenStaffInfo = { navController.navigate(Routes.STAFF_INFO) }
+                    onOpenStaffInfo = { navController.navigate(Routes.STAFF_INFO) },
+                    onOpenUsers = { navController.navigate(Routes.USERS) }
                 )
+            }
+            composable(Routes.USERS) {
+                UsersScreen(myUid = user.uid, snackbarHostState = snackbarHostState)
             }
             composable(Routes.STAFF_INFO) {
                 StaffInfoScreen(
@@ -310,7 +318,7 @@ fun HotelScreen() {
                 RatesScreen(viewModel = ratesViewModel)
             }
             composable(Routes.CONTACTS) {
-                ContactsScreen(viewModel = contactsViewModel)
+                ContactsScreen(viewModel = contactsViewModel, snackbarHostState = snackbarHostState)
             }
         }
     }

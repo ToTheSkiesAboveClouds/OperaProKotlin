@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    // роль вошедшего пользователя из его документа users/{uid}
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    match /users/{uid} {
+      // свой профиль читает сам человек, чужие читает только IT-менеджер
+      allow get: if signedIn() && (request.auth.uid == uid || myRole() == 'IT_MANAGER');
+      // список всех пользователей (для экрана назначения ролей) только у IT-менеджера
+      allow list: if signedIn() && myRole() == 'IT_MANAGER';
+      // регистрация: человек создаёт ТОЛЬКО свой документ и ТОЛЬКО с ролью PENDING
+      allow create: if signedIn()
+                    && request.auth.uid == uid
+                    && request.resource.data.role == 'PENDING'
+                    && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'createdAt'])
+                    && request.resource.data.name is string
+                    && request.resource.data.email is string;
+      // менять роли и данные может только IT-менеджер
+      allow update: if signedIn() && myRole() == 'IT_MANAGER';
+      allow delete: if false;
+    }
+  }
+}

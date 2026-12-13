@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Личный файл Firebase каждого разработчика: в GitHub не кладём
+app/google-services.json
+google-services.json

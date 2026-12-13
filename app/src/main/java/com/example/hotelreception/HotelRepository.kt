@@ -40,7 +40,7 @@ private fun assemble(
         rooms = rooms.map { it.toModel() },
         reservations = reservationModels,
         requests = requestModels,
-        contacts = SeedData.contacts,
+        contacts = emptyList(),   // справочник телефонов лежит в отдельной таблице (ContactsRepository)
         shifts = shiftModels,
         // Следующие номера считаем от самых больших существующих, поэтому они не повторяются
         nextReservationId = (reservationModels.maxOfOrNull { it.id } ?: 100_000) + 1,
@@ -91,6 +91,10 @@ class HotelRepository private constructor(
         persistChanges(dao, old, new)
     }
 
+    // Проверка права перед любой записью. Без права база не трогается, возвращается понятный отказ.
+    private inline fun guarded(permission: Permission, block: () -> Outcome): Outcome =
+        if (Access.can(permission)) block() else Outcome.Failure(Access.DENIED)
+
     // Общая обёртка: транзакция «прочитать -> изменить -> записать».
     // Если операция вызвала reject(...), транзакция откатывается, а вызывающий получает Failure.
     private suspend fun mutate(block: HotelData.() -> Step): Outcome =
@@ -107,28 +111,28 @@ class HotelRepository private constructor(
 
     // ---------- Брони: номера, заселение, выселение ----------
 
-    suspend fun autoAssignRooms() = mutate { opAutoAssignRooms() }
-    suspend fun assignRoom(resId: Int, roomNumber: Int) = mutate { opAssignRoom(resId, roomNumber) }
-    suspend fun attachPassport(resId: Int, path: String) = mutate { opAttachPassport(resId, path) }
-    suspend fun checkIn(resId: Int) = mutate { opCheckIn(resId) }
-    suspend fun checkOut(resId: Int) = mutate { opCheckOut(resId) }
+    suspend fun autoAssignRooms() = guarded(Permission.EDIT_RESERVATIONS) { mutate { opAutoAssignRooms() } }
+    suspend fun assignRoom(resId: Int, roomNumber: Int) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opAssignRoom(resId, roomNumber) } }
+    suspend fun attachPassport(resId: Int, path: String) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opAttachPassport(resId, path) } }
+    suspend fun checkIn(resId: Int) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opCheckIn(resId) } }
+    suspend fun checkOut(resId: Int) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opCheckOut(resId) } }
 
     // ---------- Биллинг ----------
 
-    suspend fun addCharge(resId: Int, title: String, amount: Int) = mutate { opAddCharge(resId, title, amount) }
+    suspend fun addCharge(resId: Int, title: String, amount: Int) = guarded(Permission.ACCEPT_PAYMENTS) { mutate { opAddCharge(resId, title, amount) } }
     suspend fun addPayment(resId: Int, amount: Int, method: PaymentMethod?) =
-        mutate { opAddPayment(resId, amount, method) }
-    suspend fun settleBalance(resId: Int) = mutate { opSettleBalance(resId) }
+        guarded(Permission.ACCEPT_PAYMENTS) { mutate { opAddPayment(resId, amount, method) } }
+    suspend fun settleBalance(resId: Int) = guarded(Permission.ACCEPT_PAYMENTS) { mutate { opSettleBalance(resId) } }
 
     // ---------- Брони: создание, правка, удаление ----------
 
-    suspend fun createReservation(draft: ReservationDraft) = mutate { opCreateReservation(draft) }
-    suspend fun updateReservation(resId: Int, draft: ReservationDraft) = mutate { opUpdateReservation(resId, draft) }
-    suspend fun deleteReservation(resId: Int) = mutate { opDeleteReservation(resId) }
+    suspend fun createReservation(draft: ReservationDraft) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opCreateReservation(draft) } }
+    suspend fun updateReservation(resId: Int, draft: ReservationDraft) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opUpdateReservation(resId, draft) } }
+    suspend fun deleteReservation(resId: Int) = guarded(Permission.DELETE_RESERVATION) { mutate { opDeleteReservation(resId) } }
 
     // ---------- Номера ----------
 
-    suspend fun setHk(roomNumber: Int, status: HkStatus) = mutate { opSetHk(roomNumber, status) }
+    suspend fun setHk(roomNumber: Int, status: HkStatus) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opSetHk(roomNumber, status) } }
 
     // ---------- Запросы в отделы ----------
 
@@ -139,7 +143,7 @@ class HotelRepository private constructor(
         description: String,
         priority: Boolean,
         attachments: List<Attachment>
-    ) = mutate { opCreateRequest(department, location, title, description, priority, attachments) }
+    ) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opCreateRequest(department, location, title, description, priority, attachments) } }
 
     suspend fun updateRequest(
         id: Int,
@@ -149,29 +153,24 @@ class HotelRepository private constructor(
         description: String,
         priority: Boolean,
         attachments: List<Attachment>
-    ) = mutate { opUpdateRequest(id, department, location, title, description, priority, attachments) }
+    ) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opUpdateRequest(id, department, location, title, description, priority, attachments) } }
 
-    suspend fun deleteRequest(id: Int) = mutate { opDeleteRequest(id) }
-    suspend fun advanceRequest(id: Int, status: RequestStatus) = mutate { opAdvanceRequest(id, status) }
+    suspend fun deleteRequest(id: Int) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opDeleteRequest(id) } }
+    suspend fun advanceRequest(id: Int, status: RequestStatus) = guarded(Permission.EDIT_RESERVATIONS) { mutate { opAdvanceRequest(id, status) } }
 
     // ---------- Кассовая смена ----------
 
-    suspend fun openShift(openingCash: Int) = mutate { opOpenShift(CURRENT_USER, openingCash, LocalDateTime.now()) }
+    suspend fun openShift(openingCash: Int) = guarded(Permission.MANAGE_SHIFT) { mutate { opOpenShift(Access.displayName, openingCash, LocalDateTime.now()) } }
     suspend fun closeShift(countedCash: Int?, note: String) =
-        mutate { opCloseShift(countedCash, note, LocalDateTime.now()) }
-    suspend fun updateShiftNote(id: Int, note: String) = mutate { opUpdateShiftNote(id, note) }
-    suspend fun deleteShift(id: Int) = mutate { opDeleteShift(id) }
+        guarded(Permission.MANAGE_SHIFT) { mutate { opCloseShift(countedCash, note, LocalDateTime.now()) } }
+    suspend fun updateShiftNote(id: Int, note: String) = guarded(Permission.MANAGE_SHIFT) { mutate { opUpdateShiftNote(id, note) } }
+    suspend fun deleteShift(id: Int) = guarded(Permission.DELETE_SHIFT) { mutate { opDeleteShift(id) } }
 
-    // ---------- Сброс демо-данных ----------
+    // ---------- Номера: добавление и удаление (администратор) ----------
 
-    // Очищает базу и заново записывает стартовые данные (даты снова считаются от сегодняшнего дня)
-    suspend fun resetDemoData(): Outcome {
-        db.withTransaction {
-            clearAll(dao)
-            persistChanges(dao, emptyData(clock()), freshSeed(clock()))
-        }
-        return Outcome.Success("Демо-данные восстановлены")
-    }
+    suspend fun addRoom(number: Int, floor: Int, roomClass: RoomClass) =
+        guarded(Permission.MANAGE_ROOMS) { mutate { opAddRoom(number, floor, roomClass) } }
+    suspend fun deleteRoom(number: Int) = guarded(Permission.MANAGE_ROOMS) { mutate { opDeleteRoom(number) } }
 
     companion object {
         @Volatile
@@ -183,19 +182,11 @@ class HotelRepository private constructor(
 
         fun init(context: Context, clock: () -> LocalDate = { LocalDate.now() }) {
             if (_instance != null) return
-            val db = HotelDatabase.create(context)
+            val db = HotelDatabase.getInstance(context)
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-            // Один раз при запуске: если база пустая, заполняем её, и читаем текущие данные.
-            // Таблицы маленькие, поэтому ждать приходится доли секунды.
-            val initial = runBlocking(Dispatchers.IO) {
-                val dao = db.dao()
-                db.withTransaction {
-                    if (dao.roomCount() == 0) {
-                        persistChanges(dao, emptyData(clock()), freshSeed(clock()))
-                    }
-                }
-                loadAll(dao, clock())
-            }
+            // Один раз при запуске читаем текущие данные. База сначала пустая: номера, брони и смены
+            // создаются через формы приложения. Таблицы маленькие, поэтому ждать приходится доли секунды.
+            val initial = runBlocking(Dispatchers.IO) { loadAll(db.dao(), clock()) }
             _instance = HotelRepository(db, scope, clock, initial)
         }
     }
@@ -205,27 +196,17 @@ class HotelRepository private constructor(
 
 private fun emptyData(today: LocalDate) = HotelData(
     today = today, rooms = emptyList(), reservations = emptyList(), requests = emptyList(),
-    contacts = SeedData.contacts, shifts = emptyList(),
+    contacts = emptyList(), shifts = emptyList(),
     nextReservationId = 100_001, nextEntryId = 1, nextRequestId = 1, nextShiftId = 1
 )
-
-// Стартовые данные с уже назначенными номерами для скорых заездов
-private fun freshSeed(today: LocalDate): HotelData =
-    SeedData.create(today).withAutoAssignedRooms().first
 
 private suspend fun loadAll(dao: HotelDao, today: LocalDate): HotelData =
     assemble(dao.getRooms(), dao.getReservations(), dao.getRequests(), dao.getShifts(), today)
 
-private suspend fun clearAll(dao: HotelDao) {
-    dao.clearReservations() // счета удаляются вместе с бронями (CASCADE)
-    dao.clearRooms()
-    dao.clearRequests()
-    dao.clearShifts()
-}
-
 private suspend fun persistChanges(dao: HotelDao, old: HotelData, new: HotelData) {
     // Номера
     val rooms = diff(old.rooms, new.rooms) { it.number }
+    if (rooms.deletedIds.isNotEmpty()) dao.deleteRooms(rooms.deletedIds)
     if (rooms.upserts.isNotEmpty()) dao.upsertRooms(rooms.upserts.map { it.toEntity() })
 
     // Брони: сначала сами брони, потом их счета (счёт ссылается на бронь)

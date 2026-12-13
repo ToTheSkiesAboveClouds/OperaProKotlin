@@ -64,6 +64,9 @@ interface HotelDao {
     suspend fun upsertShifts(items: List<ShiftEntity>)
 
     // ---------- Удаление ----------
+    @Query("DELETE FROM rooms WHERE number IN (:numbers)")
+    suspend fun deleteRooms(numbers: List<Int>)
+
     @Query("DELETE FROM reservations WHERE id IN (:ids)")
     suspend fun deleteReservations(ids: List<Int>)
 

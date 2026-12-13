@@ -54,6 +54,8 @@ fun ShiftDetailsScreen(
     val t = shift.totals
     val difference = shift.difference ?: 0
     val operations = state.operations[shift.id].orEmpty()
+    // Право спрашиваем здесь: внутри LazyColumn (не Composable) спросить его нельзя
+    val canDelete = hasPermission(Permission.DELETE_SHIFT)
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -112,7 +114,7 @@ fun ShiftDetailsScreen(
                 value = (if (op.entry.type == EntryType.PAYMENT) "+" else "−") + op.entry.amount.tenge()
             )
         }
-        if (shift.status == ShiftStatus.CLOSED) {
+        if (shift.status == ShiftStatus.CLOSED && canDelete) {
             item(key = "delete") {
                 OutlinedButton(onClick = { showDeleteDialog = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Удалить смену", color = MaterialTheme.colorScheme.error)

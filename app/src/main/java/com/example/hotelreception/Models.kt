@@ -277,7 +277,7 @@ data class ShiftOperation(
 
 // ---------- Список внутренних телефонов ----------
 
-data class ContactEntry(val label: String, val ext: String)
+data class ContactEntry(val label: String, val ext: String, val id: Int = 0)
 data class ContactGroup(val name: String, val entries: List<ContactEntry>)
 
 // ---------- Все данные отеля одним объектом ----------

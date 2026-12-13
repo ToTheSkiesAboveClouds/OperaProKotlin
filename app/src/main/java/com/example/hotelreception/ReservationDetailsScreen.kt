@@ -159,14 +159,20 @@ private fun ReservationDetailsContent(
 
         SectionCard(title = "Тариф и оплата") {
             InfoRow("Тариф (rate)", "${res.ratePlan.code} · ${res.ratePlan.title}")
-            InfoRow("Цена за ночь", res.rate.tenge())
-            InfoRow("Всего за проживание", res.stayTotal.tenge(), bold = true)
+            InfoRow("Цена за ночь", res.rate.tenge(), convertKzt = res.rate)
+            InfoRow("Всего за проживание", res.stayTotal.tenge(), bold = true, convertKzt = res.stayTotal)
             InfoRow("Способ оплаты", res.paymentMethod.label)
             InfoRow(
                 label = "Баланс",
                 value = "${res.balance.tenge()} · ${balanceLabel(res.balance)}",
                 bold = true,
-                valueColor = balanceColor(res.balance)
+                valueColor = balanceColor(res.balance),
+                convertKzt = res.balance
+            )
+            Text(
+                "Нажмите на сумму, чтобы увидеть её в другой валюте",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
@@ -218,12 +224,12 @@ private fun ReservationDetailsContent(
             OutlinedButton(onClick = onOpenBilling, modifier = Modifier.weight(1f)) {
                 Text("Биллинг")
             }
-            if (res.status == ResStatus.CONFIRMED) {
+            if (res.status == ResStatus.CONFIRMED && hasPermission(Permission.EDIT_RESERVATIONS)) {
                 Button(onClick = { viewModel.checkIn(res.id) }, modifier = Modifier.weight(1f)) {
                     Text("Заселить")
                 }
             }
-            if (res.status == ResStatus.IN_HOUSE) {
+            if (res.status == ResStatus.IN_HOUSE && hasPermission(Permission.EDIT_RESERVATIONS)) {
                 Button(onClick = { viewModel.checkOut(res.id) }, modifier = Modifier.weight(1f)) {
                     Text("Выселить")
                 }
@@ -235,12 +241,12 @@ private fun ReservationDetailsContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (res.status != ResStatus.CHECKED_OUT) {
+            if (res.status != ResStatus.CHECKED_OUT && hasPermission(Permission.EDIT_RESERVATIONS)) {
                 OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
                     Text("Изменить")
                 }
             }
-            if (res.status != ResStatus.IN_HOUSE) {
+            if (res.status != ResStatus.IN_HOUSE && hasPermission(Permission.DELETE_RESERVATION)) {
                 OutlinedButton(onClick = { showDeleteDialog = true }, modifier = Modifier.weight(1f)) {
                     Text("Удалить", color = MaterialTheme.colorScheme.error)
                 }

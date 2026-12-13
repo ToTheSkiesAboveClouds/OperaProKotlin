@@ -4,6 +4,18 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Плагин Firebase подключается только если рядом лежит личный google-services.json.
+// Файл в GitHub не кладётся (там ключи проекта), поэтому без него проект всё равно собирается,
+// а приложение показывает подсказку из README (см. AppRoot).
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
+// Room сохраняет схему базы каждой версии в app/schemas (папку коммитим в git)
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 android {
     namespace = "com.example.hotelreception"
     compileSdk {
@@ -57,6 +69,13 @@ dependencies {
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
+    // Firebase: вход (Authentication) и облачная база профилей (Firestore). Версии задаёт BoM
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.kotlinx.coroutines.play.services)
+    // WorkManager: фоновое обновление курсов
+    implementation(libs.androidx.work.runtime.ktx)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

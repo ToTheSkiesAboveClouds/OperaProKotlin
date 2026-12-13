@@ -97,18 +97,19 @@ private fun BillingContent(
             ) {
                 Button(
                     onClick = { showChargeDialog = true },
-                    enabled = res.status == ResStatus.IN_HOUSE,
+                    enabled = res.status == ResStatus.IN_HOUSE && hasPermission(Permission.ACCEPT_PAYMENTS),
                     modifier = Modifier.weight(1f)
                 ) { Text("+ Услуга") }
                 OutlinedButton(
                     onClick = { showPaymentDialog = true },
+                    enabled = hasPermission(Permission.ACCEPT_PAYMENTS),
                     modifier = Modifier.weight(1f)
                 ) { Text("Принять оплату") }
             }
             if (res.status == ResStatus.IN_HOUSE) {
                 FilledTonalButton(
                     onClick = { viewModel.settleBalance(res.id) },
-                    enabled = balance != 0,
+                    enabled = balance != 0 && hasPermission(Permission.ACCEPT_PAYMENTS),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -136,7 +137,7 @@ private fun BillingContent(
             }
         }
 
-        if (res.status == ResStatus.IN_HOUSE) {
+        if (res.status == ResStatus.IN_HOUSE && hasPermission(Permission.EDIT_RESERVATIONS)) {
             Button(
                 onClick = { viewModel.checkOut(res.id) },
                 modifier = Modifier.fillMaxWidth()
@@ -173,8 +174,8 @@ private fun BalanceCard(guestName: String, balance: Int) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(text = guestName, style = MaterialTheme.typography.titleMedium)
-            Text(
-                text = balance.tenge(),
+            MoneyText(
+                amountKzt = balance,
                 style = MaterialTheme.typography.headlineLarge,
                 fontWeight = FontWeight.Bold,
                 color = color
@@ -215,7 +216,8 @@ private fun FolioRow(line: FolioLine) {
             )
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(
+            MoneyText(
+                amountKzt = entry.amount,
                 text = (if (isPlus) "+" else "−") + entry.amount.tenge(),
                 fontWeight = FontWeight.SemiBold,
                 color = if (isPlus) DebtRed else PaidGreen

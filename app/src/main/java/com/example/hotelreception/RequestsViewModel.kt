@@ -29,7 +29,7 @@ data class RequestsUiState(
 private fun buildState(data: HotelData, f: RequestFilters): RequestsUiState {
     val q = f.query.trim()
     val items = data.requests
-        .filter { f.owner == OwnerFilter.ALL || it.createdBy == CURRENT_USER }
+        .filter { f.owner == OwnerFilter.ALL || it.createdBy == Access.displayName }
         .filter { it.status.isOpen == f.openOnly }
         .filter { f.department == null || it.department == f.department }
         .filter {

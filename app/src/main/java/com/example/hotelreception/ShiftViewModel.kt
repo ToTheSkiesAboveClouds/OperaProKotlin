@@ -51,5 +51,4 @@ class ShiftViewModel(
     fun deleteShift(id: Int, onDone: (Outcome) -> Unit = {}) =
         launchReport(onDone) { repo.deleteShift(id) }
 
-    fun resetDemoData() = launchReport { repo.resetDemoData() }
 }

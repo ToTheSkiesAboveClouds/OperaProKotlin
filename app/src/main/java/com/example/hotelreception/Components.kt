@@ -205,7 +205,8 @@ fun InfoRow(
     value: String,
     modifier: Modifier = Modifier,
     bold: Boolean = false,
-    valueColor: Color = Color.Unspecified
+    valueColor: Color = Color.Unspecified,
+    convertKzt: Int? = null   // если задано, на значение можно нажать и увидеть сумму в другой валюте
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -217,11 +218,20 @@ fun InfoRow(
             fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.weight(1f)
         )
-        Text(
-            text = value,
-            color = valueColor,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
-        )
+        if (convertKzt != null) {
+            MoneyText(
+                amountKzt = convertKzt,
+                text = value,
+                color = valueColor,
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+            )
+        } else {
+            Text(
+                text = value,
+                color = valueColor,
+                fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+            )
+        }
     }
 }
 

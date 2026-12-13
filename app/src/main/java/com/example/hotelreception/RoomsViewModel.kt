@@ -80,6 +80,12 @@ class RoomsViewModel(
 
     fun setHk(roomNumber: Int, status: HkStatus) = launchReport { repo.setHk(roomNumber, status) }
 
+    // Администратор: добавить и удалить номер
+    fun addRoom(number: Int, floor: Int, roomClass: RoomClass, onDone: (Outcome) -> Unit = {}) =
+        launchReport(onDone) { repo.addRoom(number, floor, roomClass) }
+
+    fun deleteRoom(number: Int) = launchReport { repo.deleteRoom(number) }
+
     // Корутины из HW1: горничные убирают все Dirty номера одновременно (по 600 мс на номер)
     fun cleanAllDirty() {
         val dirty = repo.data.value.rooms.filter { it.hk == HkStatus.DIRTY }.map { it.number }

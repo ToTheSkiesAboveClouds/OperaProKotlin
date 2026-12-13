@@ -51,7 +51,6 @@ fun ShiftScreen(
 
     var showOpenDialog by rememberSaveable { mutableStateOf(false) }
     var showCloseDialog by rememberSaveable { mutableStateOf(false) }
-    var showResetDialog by rememberSaveable { mutableStateOf(false) }
     val current = state.current
 
     // Ключи (key) делают список стабильным: при изменении смен Compose не перерисовывает остальные
@@ -92,12 +91,6 @@ fun ShiftScreen(
         items(items = state.history, key = { "shift-${it.id}" }) { shift ->
             ShiftHistoryCard(shift = shift, onClick = { onOpenShift(shift.id) })
         }
-
-        item(key = "reset") {
-            TextButton(onClick = { showResetDialog = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Сбросить демо-данные")
-            }
-        }
     }
 
     if (showOpenDialog) {
@@ -111,18 +104,6 @@ fun ShiftScreen(
             shift = current,
             onDismiss = { showCloseDialog = false },
             onConfirm = { counted, note -> viewModel.closeShift(counted, note) }
-        )
-    }
-    if (showResetDialog) {
-        ConfirmDialog(
-            title = "Сбросить демо-данные?",
-            text = "Все брони, запросы, номера и смены будут заменены стартовыми данными. Это нельзя отменить.",
-            confirmLabel = "Сбросить",
-            onConfirm = {
-                showResetDialog = false
-                viewModel.resetDemoData()
-            },
-            onDismiss = { showResetDialog = false }
         )
     }
 }

@@ -122,13 +122,15 @@ fun ReservationsScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = onNewReservation,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(16.dp)
-        ) {
-            Icon(HotelIcons.Add, contentDescription = tr("Новая бронь"))
+        if (hasPermission(Permission.EDIT_RESERVATIONS)) {
+            FloatingActionButton(
+                onClick = onNewReservation,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            ) {
+                Icon(HotelIcons.Add, contentDescription = tr("Новая бронь"))
+            }
         }
     }
 

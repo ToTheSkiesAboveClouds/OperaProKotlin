@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -43,8 +44,14 @@ fun RatesScreen(viewModel: RatesViewModel, modifier: Modifier = Modifier) {
 
     when (val current = state) {
         RatesUiState.Loading -> LoadingView(modifier)
-        is RatesUiState.Error -> ErrorView(current.message, onRetry = viewModel::refresh, modifier = modifier)
-        is RatesUiState.Success -> RatesList(current.snapshot, onRefresh = viewModel::refresh, modifier = modifier)
+        is RatesUiState.Error -> ErrorView(current.message, onRetry = { viewModel.refresh() }, modifier = modifier)
+        is RatesUiState.Success -> RatesList(
+            snapshot = current.snapshot,
+            isRefreshing = current.isRefreshing,
+            warning = current.warning,
+            onRefresh = { viewModel.refresh() },
+            modifier = modifier
+        )
     }
 }
 
@@ -86,7 +93,13 @@ private fun ErrorView(message: String, onRetry: () -> Unit, modifier: Modifier) 
 }
 
 @Composable
-private fun RatesList(snapshot: RatesSnapshot, onRefresh: () -> Unit, modifier: Modifier) {
+private fun RatesList(
+    snapshot: RatesSnapshot,
+    isRefreshing: Boolean,
+    warning: String?,
+    onRefresh: () -> Unit,
+    modifier: Modifier
+) {
     // Сумма в тенге для конвертера (строка переживает поворот экрана)
     var amount by rememberSaveable { mutableStateOf("") }
     val amountValue = amount.toDoubleOrNull() ?: 0.0
@@ -107,8 +120,29 @@ private fun RatesList(snapshot: RatesSnapshot, onRefresh: () -> Unit, modifier: 
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Text(
+                            "Проверено: ${formatClock(snapshot.fetchedAtMillis)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    OutlinedButton(onClick = onRefresh) { Text("Обновить") }
+                    OutlinedButton(onClick = onRefresh, enabled = !isRefreshing) { Text("Обновить") }
+                }
+                if (isRefreshing) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                if (warning != null) {
+                    // Обновить не удалось, но курсы из базы показываем (офлайн-режим)
+                    Text(
+                        warning,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        "Показаны сохранённые курсы",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
                 OutlinedTextField(
                     value = amount,
@@ -124,6 +158,14 @@ private fun RatesList(snapshot: RatesSnapshot, onRefresh: () -> Unit, modifier: 
         // Список валют. key = code: у каждой строки стабильный ключ
         items(items = snapshot.rates, key = { it.code }) { rate ->
             RateRow(rate = rate, amountKzt = amountValue)
+        }
+
+        item(key = "note") {
+            Text(
+                "Курсы на сервере обновляются раз в сутки",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         item(key = "attribution") {
@@ -174,3 +216,9 @@ private fun RateRow(rate: CurrencyRate, amountKzt: Double) {
 
 // 1234.5 -> "1 234,50" (пробел между разрядами, запятая у дробной части)
 fun formatMoney(value: Double): String = String.format(Locale("ru", "RU"), "%,.2f", value)
+
+// Время последней проверки сервера на телефоне: "19:37"
+fun formatClock(millis: Long): String =
+    java.time.Instant.ofEpochMilli(millis)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))

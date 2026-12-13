@@ -9,45 +9,46 @@ import kotlinx.coroutines.flow.stateIn
 
 data class ContactsUiState(
     val query: String,
-    val groups: List<ContactGroup>
+    val groups: List<ContactGroup>,
+    val isEmpty: Boolean          // справочник пуст совсем (не из-за поиска)
 )
 
-private fun buildState(data: HotelData, query: String): ContactsUiState {
+// Чистая функция: поиск по отделу, имени и номеру
+fun filterContacts(all: List<ContactGroup>, query: String): List<ContactGroup> {
     val q = query.trim()
-    val groups = if (q.isEmpty()) {
-        data.contacts
-    } else {
-        data.contacts.mapNotNull { group ->
-            if (group.name.contains(q, ignoreCase = true)) {
-                group
-            } else {
-                val found = group.entries.filter {
-                    it.label.contains(q, ignoreCase = true) || it.ext.contains(q)
-                }
-                if (found.isEmpty()) null else group.copy(entries = found)
-            }
+    if (q.isEmpty()) return all
+    return all.mapNotNull { group ->
+        if (group.name.contains(q, ignoreCase = true)) {
+            group
+        } else {
+            val found = group.entries.filter { it.label.contains(q, ignoreCase = true) || it.ext.contains(q) }
+            if (found.isEmpty()) null else group.copy(entries = found)
         }
     }
-    return ContactsUiState(query, groups)
 }
 
-// Только список внутренних телефонов (справочник для сотрудников), без логики.
-// Данные берутся из репозитория, поэтому при изменении "базы" список обновится сам.
+// Справочник внутренних телефонов. Данные приходят из Room (Flow), поэтому после добавления
+// или удаления контакта список обновляется сам.
 class ContactsViewModel(
-    repo: HotelRepository = HotelRepository.instance
+    private val repo: ContactsRepository = ContactsRepository.instance
 ) : HotelViewModel() {
 
     private val query = MutableStateFlow("")
 
-    val state: StateFlow<ContactsUiState> = combine(repo.data, query) { data, q ->
-        buildState(data, q)
+    val state: StateFlow<ContactsUiState> = combine(repo.groups, query) { all, q ->
+        ContactsUiState(query = q, groups = filterContacts(all, q), isEmpty = all.isEmpty())
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = buildState(repo.data.value, query.value)
+        initialValue = ContactsUiState(query = "", groups = emptyList(), isEmpty = true)
     )
 
     fun onQueryChange(value: String) {
         query.value = value
     }
+
+    fun add(group: String, label: String, ext: String, onDone: (Outcome) -> Unit = {}) =
+        launchReport(onDone) { repo.add(group, label, ext) }
+
+    fun delete(id: Int) = launchReport { repo.delete(id) }
 }

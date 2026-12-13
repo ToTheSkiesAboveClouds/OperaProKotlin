@@ -208,9 +208,14 @@ fun NewReservationScreen(
         }
 
         SectionCard(title = "Стоимость") {
-            InfoRow("Цена за ночь", rate.tenge())
+            InfoRow("Цена за ночь", rate.tenge(), convertKzt = rate)
             InfoRow("Ночей", nightsCount.toString())
-            InfoRow("Итого за проживание", (rate * nightsCount).tenge(), bold = true)
+            InfoRow("Итого за проживание", (rate * nightsCount).tenge(), bold = true, convertKzt = rate * nightsCount)
+            Text(
+                "Нажмите на сумму, чтобы увидеть её в другой валюте",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (limited) {

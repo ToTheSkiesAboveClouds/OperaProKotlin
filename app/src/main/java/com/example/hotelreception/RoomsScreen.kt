@@ -31,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.KeyboardType
 
 // =====================================================================
 // ЭКРАН "НОМЕРА": состояние всех номеров цветами + три переключателя занятости.
@@ -49,6 +52,8 @@ fun RoomsScreen(
 
     // Какой номер сейчас открыт в диалоге (хранится только номер, а не весь объект)
     var selectedNumber by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    var deleteNumber by rememberSaveable { mutableStateOf<Int?>(null) }
     val filters = state.filters
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -88,6 +93,18 @@ fun RoomsScreen(
             ) {
                 Text(if (state.isCleaning) "Горничные убирают…" else "Убрать все Dirty (${state.hkCounts[HkStatus.DIRTY] ?: 0})")
             }
+            // Добавлять номера может только администратор
+            if (hasPermission(Permission.MANAGE_ROOMS)) {
+                OutlinedButton(onClick = { showAddDialog = true }) { Text("+ Добавить номер") }
+            }
+        }
+
+        // Пустое состояние: в отеле ещё нет ни одного номера
+        if (state.floors.isEmpty()) {
+            EmptyState(
+                if (hasPermission(Permission.MANAGE_ROOMS)) "Номеров пока нет. Нажмите «Добавить номер»"
+                else "Номеров пока нет. Их добавляет администратор"
+            )
         }
 
         LazyVerticalGrid(
@@ -111,16 +128,97 @@ fun RoomsScreen(
                 viewModel.setHk(selected.room.number, status)
                 selectedNumber = null
             },
-            onDismiss = { selectedNumber = null }
+            onDismiss = { selectedNumber = null },
+            onDelete = if (hasPermission(Permission.MANAGE_ROOMS)) {
+                { deleteNumber = selected.room.number; selectedNumber = null }
+            } else null
         )
     }
+
+    if (showAddDialog) {
+        AddRoomDialog(
+            onDismiss = { showAddDialog = false },
+            onConfirm = { number, floor, cls ->
+                viewModel.addRoom(number, floor, cls) { outcome -> if (outcome is Outcome.Success) showAddDialog = false }
+            }
+        )
+    }
+    deleteNumber?.let { number ->
+        ConfirmDialog(
+            title = "Удалить номер $number?",
+            text = "Номер исчезнет из списка. Удалить можно только номер без броней.",
+            onConfirm = {
+                viewModel.deleteRoom(number)
+                deleteNumber = null
+            },
+            onDismiss = { deleteNumber = null }
+        )
+    }
+}
+
+// Форма нового номера: номер, этаж и класс. Проверку (число, уникальность) делает ViewModel/репозиторий.
+@Composable
+private fun AddRoomDialog(onDismiss: () -> Unit, onConfirm: (Int, Int, RoomClass) -> Unit) {
+    var number by rememberSaveable { mutableStateOf("") }
+    var floor by rememberSaveable { mutableStateOf("") }
+    var classCode by rememberSaveable { mutableStateOf(RoomClass.DBC.name) }
+    val roomClass = RoomClass.valueOf(classCode)
+    val numberValue = number.toIntOrNull()
+    val floorValue = floor.toIntOrNull()
+    var showError by rememberSaveable { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новый номер") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = number,
+                    onValueChange = { number = it.filter(Char::isDigit).take(4) },
+                    label = { Text("Номер комнаты") },
+                    singleLine = true,
+                    isError = showError && numberValue == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = floor,
+                    onValueChange = { floor = it.filter(Char::isDigit).take(2) },
+                    label = { Text("Этаж") },
+                    singleLine = true,
+                    isError = showError && floorValue == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                DropdownFilter(
+                    label = "Класс",
+                    options = RoomClass.entries.toList(),
+                    selected = roomClass,
+                    optionLabel = { "${it.code} · ${it.title}" },
+                    onSelect = { classCode = it.name },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (showError) {
+                    Text("Введите номер комнаты и этаж", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                if (numberValue == null || floorValue == null) showError = true
+                else onConfirm(numberValue, floorValue, roomClass)
+            }) { Text("Добавить") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } }
+    )
 }
 
 @Composable
 private fun RoomStatusDialog(
     item: RoomItem,
     onSet: (HkStatus) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null
 ) {
     val room = item.room
     AlertDialog(
@@ -158,6 +256,11 @@ private fun RoomStatusDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Закрыть") } },
+        dismissButton = {
+            if (onDelete != null) {
+                TextButton(onClick = onDelete) { Text("Удалить номер", color = MaterialTheme.colorScheme.error) }
+            }
+        }
     )
 }

@@ -304,6 +304,23 @@ fun HotelData.opSetHk(roomNumber: Int, newStatus: HkStatus): Step {
         ok("Номер $roomNumber: ${newStatus.label}")
 }
 
+// ---------- Номера: добавление и удаление ----------
+
+fun HotelData.opAddRoom(number: Int, floor: Int, roomClass: RoomClass): Step {
+    if (number !in 1..9999) reject("Номер комнаты: число от 1 до 9999")
+    if (floor !in 0..99) reject("Этаж: число от 0 до 99")
+    if (rooms.any { it.number == number }) reject("Номер $number уже есть")
+    val room = Room(number, floor, roomClass, HkStatus.INSPECTED)
+    return copy(rooms = (rooms + room).sortedBy { it.number }) to ok("Номер $number добавлен")
+}
+
+fun HotelData.opDeleteRoom(number: Int): Step {
+    requireRoom(number)
+    // Удалять нельзя, пока на номер ссылается хотя бы одна бронь (в том числе выселенная: она в истории)
+    if (reservations.any { it.roomNumber == number }) reject("К номеру $number привязаны брони. Сначала освободите его")
+    return copy(rooms = rooms.filter { it.number != number }) to ok("Номер $number удалён")
+}
+
 // ---------- Запросы в отделы ----------
 
 private fun validateRequestFields(location: String, title: String) {
@@ -329,7 +346,7 @@ fun HotelData.opCreateRequest(
         description = description.trim(),
         priority = priority,
         attachments = attachments,
-        createdBy = CURRENT_USER,
+        createdBy = Access.displayName,
         createdAt = now,
         status = RequestStatus.NEW
     )
